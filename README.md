@@ -47,7 +47,7 @@ FRITZ!Boxes are queried using TR-064. Depending on the services available, Homel
 
 The FRITZ!Box must be reachable from the container’s network. TR-064 is normally available only on the local network, and the FRITZ!Box must be configured with a user account that has the required permissions.
 
-### 3.3  Manual Entries
+### 3.3 Manual Entries
 
 Not everything can be discovered through a gateway API. You can manually add networks, devices, clients, firewall zones, and rules. This is useful for documenting:
 
@@ -58,16 +58,22 @@ Not everything can be discovered through a gateway API. You can manually add net
 
 Manual entries can be associated with a synchronized site or with a **manual location**. Synchronization does not modify or delete manual entries. Notes attached to synchronized entries are also preserved across later synchronizations.
 
+Disconnected synchronized data is retained for review: UniFi devices that disappear from the API are marked `DELETED`, while missing clients are marked offline. Manual entries and already-deleted devices remain editable and can be removed explicitly. A location’s page can also permanently remove all offline clients in one operation.
+
 ## 4 Dashboard
 
-The overview page shows statistics for each configured gateway or location, such as the number of networks, devices, clients, and firewall rules. It also displays synchronization status and the time of the last sync.
+The overview page shows statistics for each configured gateway or location, such as the number of networks, devices, clients, and firewall rules. It also displays software versions, synchronization status, and the time of the last sync.
+
+Each location has direct Markdown and PDF export actions. The overview can start synchronization for every configured source at once.
 
 Tables support features including:
 
-- Per-column filters, including text and selection filters
-- Search and filtering by location
+- Per-column text and selection filters
+- Location filtering and full-text search
 - Sorting, with IP addresses and VLAN IDs sorted numerically
-- Detail views with notes and raw data
+- Detail views with notes and raw gateway data
+- Derived client VLAN information based on the client IP and the documented subnet
+- Clear visual states for manual entries, deleted devices, and offline clients
 
 This makes it easier to find information by location, device type, or network object.
 
@@ -89,12 +95,13 @@ HomelabAtlas can export documentation as **Markdown** or **PDF**, either for the
   - `=value` → exact match · `!value` → does not contain
 - **Sorting** by clicking a header (ascending / descending / off); IP addresses and VLANs sort numerically
 - Location filter and full-text search on top; click a row → notes & raw data
+- Offline and deleted inventory entries can be removed permanently when they are no longer needed
 
-### 4.3 What HomelabAtlas Is Not
+### 4.4 What HomelabAtlas Is Not
 
 HomelabAtlas is primarily a **documentation tool**, not a network monitoring or configuration management system. It is not designed to change UniFi or FRITZ!Box settings, actively manage devices, trigger availability alerts, or analyze network traffic. The information shown depends on what each data source makes available.
 
-### 4.4 Hosting and Security Notes
+### 4.5 Hosting and Security Notes
 
 The application runs as an ASP.NET Core/Blazor Server app in a Linux Docker container and stores its data in SQLite. A persistent volume for `/data` is important so the database, data protection keys, and optional language files survive container updates. Backups should include `/data/keys`; without those keys, stored API keys and passwords may no longer be decryptable.
 
@@ -149,7 +156,7 @@ Open <http://localhost:8080>. Stop and restart the container with `docker stop h
 | `Gateways__N__ApiKey` | | UniFi API key |
 | `Gateways__N__Username` / `__Password` | | FRITZ!Box credentials |
 
-**Backup:** back up the `/data` volume (`homelabatlas.db` + `keys/`). Without `keys/`, stored API keys/passwords cannot be decrypted. The database stores its schema version in `DatabaseVersions`; before applying a schema-version upgrade, the application creates a SQLite backup in `/data/backups/` and then runs the migration.
+**Backup:** back up the `/data` volume (`homelabatlas.db` + `keys/`). Without `keys/`, stored API keys/passwords cannot be decrypted. The database stores its schema version in `DatabaseParameter`; before applying a supported schema upgrade, the application creates a SQLite backup in `/data/backups/` and then runs the migration. A database with a newer unsupported schema version is stopped with an explicit error.
 
 ### 5.4 Languages
 English is the primary language; German is included.
@@ -175,6 +182,9 @@ Any number of UniFi Cloud Gateways (e.g. UCG Fiber) via the official local Netwo
 | Clients | `GET /v1/sites/{id}/clients` |
 | Firewall zones | `GET /v1/sites/{id}/firewall/zones` |
 | Firewall policies | `GET /v1/sites/{id}/firewall/policies` |
+| Gateway version | `GET /v1/info` |
+
+API collections are loaded page by page. Missing optional endpoints are reported as warnings where possible, while other site data continues to synchronize.
 
 Create an API key on each UCG: UniFi Network → *Settings → Integrations*.
 
@@ -206,6 +216,8 @@ Your own networks, devices (switches, servers, NAS, printers, PLCs …), clients
 - assign them to a synced site (e.g. a third-party switch behind the UCG or FRITZ!Box) **or**
 - to a **manual location** without API (*Locations / gateways → Manual location*).
 - Manual entries are marked purple, can be edited/deleted (✎ / 🗑) and are **never** modified or deleted by the sync.
+- Offline clients can be deleted individually or all at once from the location/gateway view.
+- Synchronized devices that disappear from UniFi are marked `DELETED`; synchronized clients that disappear are marked offline instead of being removed immediately.
 
 ## 7 Extending HomelabAtlas
 

@@ -84,8 +84,8 @@ public sealed class SyncService(
                 // Remove sites that no longer exist – unless manual entries are attached (those must never be lost)
                 foreach (var gone in gateway.Sites.Where(x => !seenSites.Contains(x.ExternalId)).ToList())
                 {
-                    if (await HasManualEntriesAsync(db, gone.Id, ct))
-                        warnings.Add($"Site '{gone.Name}' no longer exists on the gateway but contains manual entries and was kept.");
+                    if (await HasPreservedEntriesAsync(db, gone.Id, ct))
+                        warnings.Add($"Site '{gone.Name}' no longer exists on the gateway but contains manual or deleted entries and was kept.");
                     else
                         db.Sites.Remove(gone);
                 }
@@ -114,15 +114,16 @@ public sealed class SyncService(
     private IGatewayProvider GetProvider(GatewayKind kind) =>
         _providers.TryGetValue(kind, out var p) ? p : throw new InvalidOperationException($"No provider for gateway type '{kind}'.");
 
-    private static async Task<bool> HasManualEntriesAsync(HomelabAtlasDbContext db, int siteId, CancellationToken ct) =>
+    private static async Task<bool> HasPreservedEntriesAsync(HomelabAtlasDbContext db, int siteId, CancellationToken ct) =>
         await db.Networks.AnyAsync(x => x.SiteId == siteId && x.IsManual, ct)
-        || await db.Devices.AnyAsync(x => x.SiteId == siteId && x.IsManual, ct)
+        || await db.Devices.AnyAsync(x => x.SiteId == siteId && (x.IsManual || x.State == "DELETED"), ct)
         || await db.Clients.AnyAsync(x => x.SiteId == siteId && x.IsManual, ct)
         || await db.FirewallZones.AnyAsync(x => x.SiteId == siteId && x.IsManual, ct)
         || await db.FirewallPolicies.AnyAsync(x => x.SiteId == siteId && x.IsManual, ct);
 
-    /// <summary>Insert/update by external ID; synced objects that no longer exist are deleted.
-    /// <c>null</c> = section could not be read → existing entries are kept. Manual entries are never touched.</summary>
+    /// <summary>Insert/update by external ID; synced devices that no longer exist become DELETED,
+    /// while other synced objects are removed. <c>null</c> = section could not be read → existing entries are kept.
+    /// Manual entries are never touched.</summary>
     private static async Task ReconcileAsync<T>(HomelabAtlasDbContext db, int siteId, List<SyncItem<T>>? items,
         DateTime now, CancellationToken ct) where T : SyncedEntity, new()
     {
@@ -145,9 +146,22 @@ public sealed class SyncService(
             entity.RawJson = item.RawJson;
             entity.LastSeenUtc = now;
             item.Apply(entity);
+            if (entity is ClientEntry currentClient)
+                currentClient.Deleted = false;
         }
 
-        set.RemoveRange(existing.Values.Where(x => !seen.Contains(x.ExternalId)));
+        foreach (var missing in existing.Values.Where(x => !seen.Contains(x.ExternalId)))
+        {
+            if (missing is DeviceEntry device)
+                device.State = "DELETED";
+            else if (missing is ClientEntry client)
+            {
+                client.Deleted = false;
+                client.Online = false;
+            }
+            else
+                set.Remove(missing);
+        }
         await db.SaveChangesAsync(ct);
     }
 }

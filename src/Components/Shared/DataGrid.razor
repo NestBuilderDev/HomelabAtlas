@@ -82,10 +82,10 @@
                             {
                                 <button class="btn small" title="@L["Common.Edit"]" @onclick="() => OnEdit.InvokeAsync(item)">✎</button>
                             }
-                            @if (OnDelete.HasDelegate)
-                            {
-                                <button class="btn small danger" title="@L["Common.Delete"]" @onclick="() => OnDelete.InvokeAsync(item)">🗑</button>
-                            }
+                        }
+                        @if ((CanDelete?.Invoke(item) ?? true) && OnDelete.HasDelegate)
+                        {
+                            <button class="btn small danger" title="@L["Common.Delete"]" @onclick="() => OnDelete.InvokeAsync(item)">🗑</button>
                         }
                     </td>
                 }
@@ -119,6 +119,7 @@
     [Parameter] public RenderFragment<TItem>? DetailTemplate { get; set; }
     [Parameter] public Func<TItem, string?>? RowClass { get; set; }
     [Parameter] public Func<TItem, bool>? CanEdit { get; set; }
+    [Parameter] public Func<TItem, bool>? CanDelete { get; set; }
     [Parameter] public EventCallback<TItem> OnEdit { get; set; }
     [Parameter] public EventCallback<TItem> OnDelete { get; set; }
     [Parameter] public RenderFragment<TItem>? ExtraActions { get; set; }

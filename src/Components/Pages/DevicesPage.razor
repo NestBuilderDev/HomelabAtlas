@@ -10,7 +10,7 @@
 </FilterBar>
 
 <DataGrid TItem="DeviceEntry" Items="Filtered" Columns="Columns" Key="x => x.Id"
-          RowClass="RowCss" CanEdit="IsEditable" OnEdit="EditItem" OnDelete="DeleteAsync">
+          RowClass="RowCss" CanEdit="IsEditable" CanDelete="CanDelete" OnEdit="EditItem" OnDelete="DeleteAsync">
     <DetailTemplate Context="d">
         <RowDetails TEntity="DeviceEntry" Item="d" />
     </DetailTemplate>
@@ -34,7 +34,7 @@
         <label>@L["Field.Mac"]<input @bind="Editing.MacAddress" placeholder="aa:bb:cc:dd:ee:ff" /></label>
         <label>@L["Field.State"]<input @bind="Editing.State" list="device-states" /></label>
         <datalist id="device-states">
-            <option value="ONLINE"></option><option value="OFFLINE"></option><option value="PLANNED"></option><option value="DECOMMISSIONED"></option>
+            <option value="ONLINE"></option><option value="OFFLINE"></option><option value="DELETED"></option><option value="PLANNED"></option><option value="DECOMMISSIONED"></option>
         </datalist>
         <label>@L["Field.Firmware"]<input @bind="Editing.FirmwareVersion" /></label>
         <label>@L["Field.MountLocation"]<input @bind="Editing.Location" placeholder="@L["Devices.LocationPh"]" /></label>
@@ -82,7 +82,10 @@
         t.Model = Fmt.Clean(f.Model);
         t.IpAddress = Fmt.Clean(f.IpAddress);
         t.MacAddress = Fmt.Clean(f.MacAddress)?.ToLowerInvariant();
-        t.State = Fmt.Clean(f.State);
+        var state = Fmt.Clean(f.State);
+        t.State = string.Equals(state?.Trim(), "Gelöscht", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(state?.Trim(), "Deleted", StringComparison.OrdinalIgnoreCase)
+            ? "DELETED" : state;
         t.FirmwareVersion = Fmt.Clean(f.FirmwareVersion);
         t.Location = Fmt.Clean(f.Location);
         t.Features = Fmt.Clean(f.Features);
@@ -92,6 +95,9 @@
 
     protected override string? Validate(DeviceEntry d) =>
         string.IsNullOrWhiteSpace(d.Name) ? L["Error.NameRequired"] : null;
+
+    private static bool CanDelete(DeviceEntry d) =>
+        d.IsManual || string.Equals(d.State, "DELETED", StringComparison.OrdinalIgnoreCase);
 
     protected override string DisplayName(DeviceEntry d) => d.Name;
 }

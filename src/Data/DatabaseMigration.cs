@@ -7,7 +7,7 @@ namespace HomelabAtlas.Data;
 
 internal static class DatabaseMigration
 {
-    private const int CurrentApplicationDatabaseVersion = 1;
+    private const int CurrentApplicationDatabaseVersion = 2;
 
     internal static async Task<string?> DatabaseMigrationAsync(HomelabAtlasDbContext db, ILogger? logger = null)
     {
@@ -23,6 +23,7 @@ internal static class DatabaseMigration
             await db.Database.ExecuteSqlRawAsync(
                 "INSERT INTO DatabaseParameter (Parameter, Value) VALUES ('Version', {0})",
                 CurrentApplicationDatabaseVersion);
+            databseVersion = CurrentApplicationDatabaseVersion;
         }
         else
         {
@@ -58,6 +59,20 @@ internal static class DatabaseMigration
                 "UPDATE DatabaseParameter SET Value = {0} WHERE Parameter = 'Version'", 1);
 
             databseVersion = 1;
+        }
+
+        //Migration von 1 zu 2
+        if (databseVersion == 1)
+        {
+            logger?.LogInformation("Migration from version {DatabaseDatabaseVersion} to 2", databseVersion);
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"Clients\" ADD COLUMN \"Deleted\" INTEGER NOT NULL DEFAULT 0");
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE \"Clients\" SET \"Online\" = 0, \"Deleted\" = 0 WHERE \"Deleted\" = 1");
+
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE DatabaseParameter SET Value = {0} WHERE Parameter = 'Version'", 2);
+            databseVersion = 2;
         }
 
         await transaction.CommitAsync();
