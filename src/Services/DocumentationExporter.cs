@@ -96,7 +96,7 @@ public sealed class DocumentationExporter(IDbContextFactory<HomelabAtlasDbContex
                 Table(sb, [L["Col.Name"], L["Col.Type"], L["Col.Ip"], L["Col.Mac"], L["Col.Online"], L["Col.Uplink"], L["Col.Source"], L["Col.Notes"]],
                     s.Clients.OrderBy(x => x.Name).Select(x => new[]
                     {
-                        x.Name, x.Type, x.IpAddress, x.MacAddress, x.Online is null ? null : L.YesNo(x.Online.Value),
+                        x.Name, x.Type, x.IpAddress, x.MacAddress, x.Online is null ? null : x.Online.Value ? L["Clients.Online"] : L["Clients.Offline"],
                         Resolve(x.UplinkDeviceExternalId, devNames), Src(x), x.Notes
                     }));
             }

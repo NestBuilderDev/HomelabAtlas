@@ -116,6 +116,7 @@ public class DeviceEntry : SyncedEntity
 
 public class ClientEntry : SyncedEntity
 {
+    public bool Deleted { get; set; }
     public string Name { get; set; } = "";
     public string? Type { get; set; }
     public string? MacAddress { get; set; }

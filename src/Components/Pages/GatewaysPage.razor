@@ -17,6 +17,12 @@
             <button class="btn small" @onclick="() => TestAsync(g.Id)" disabled="@busy">@L["Gateways.Test"]</button>
             <button class="btn small primary" @onclick="() => SyncAsync(g.Id)" disabled="@busy">@L["Gateways.Sync"]</button>
         }
+        <button class="btn small danger"
+                @onclick="() => DeleteOfflineClientsAsync(g)"
+                disabled="@busy"
+                title="@L["Gateways.DeleteOfflineClientsHint"]">
+            @L["Gateways.DeleteOfflineClients"] (@OfflineClientCount(g, offlineClientCounts))
+        </button>
     </ExtraActions>
 </DataGrid>
 
@@ -99,6 +105,7 @@
     private string? message;
     private bool messageOk;
     private bool busy;
+    private Dictionary<int, int> offlineClientCounts = new();
 
     private string NamePlaceholder => form.Kind switch
     {
@@ -126,10 +133,24 @@
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
+    private static int OfflineClientCount(Gateway g, Dictionary<int, int> clientCounts) =>
+        clientCounts.TryGetValue(g.Id, out var clients) ? clients : 0;
+
     private async Task LoadAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        list = await db.Gateways.AsNoTracking().Include(g => g.Sites).OrderBy(g => g.Name).ToListAsync();
+        list = await db.Gateways.AsNoTracking()
+            .Include(g => g.Sites).ThenInclude(s => s.Devices)
+            .OrderBy(g => g.Name).ToListAsync();
+
+        var allClientStates = await db.Clients
+            .AsNoTracking()
+            .Select(c => new { c.Online, GatewayId = c.Site != null ? c.Site.GatewayId : 0 })
+            .ToListAsync();
+        offlineClientCounts = allClientStates
+            .Where(c => c.Online == false)
+            .GroupBy(c => c.GatewayId)
+            .ToDictionary(g => g.Key, g => g.Count());
     }
 
     private void Show(bool ok, string text) { messageOk = ok; message = text; }
@@ -227,6 +248,29 @@
             Show(false, L["Gateways.SyncFailed", ex.Message]);
         }
         finally { busy = false; }
+        await LoadAsync();
+    }
+
+    private async Task DeleteOfflineClientsAsync(Gateway g)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", L["Gateways.ConfirmDeleteOfflineClients", g.Name]))
+            return;
+
+        busy = true;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var offlineClients = await db.Clients
+            .Include(c => c.Site)
+            .Where(c => c.Online == false && c.Site != null && c.Site.GatewayId == g.Id)
+            .ToListAsync();
+        db.Clients.RemoveRange(offlineClients);
+
+        await db.SaveChangesAsync();
+        busy = false;
+
+        var deletedCount = offlineClients.Count;
+        Show(deletedCount > 0, deletedCount > 0
+            ? L["Gateways.DeletedOfflineClients", deletedCount, g.Name]
+            : L["Gateways.NoOfflineClients", g.Name]);
         await LoadAsync();
     }
 

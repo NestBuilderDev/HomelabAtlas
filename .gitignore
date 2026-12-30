@@ -427,3 +427,7 @@ FodyWeavers.xsd
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
 /src/HomelabAtlas/temp
+/src/temp/keys/key-2f828492-49f8-4db5-95ec-c5cdfbc06c4a.xml
+/src/temp/homelabatlas.db
+/src/temp/homelabatlas.db-shm
+/src/temp/homelabatlas.db-wal

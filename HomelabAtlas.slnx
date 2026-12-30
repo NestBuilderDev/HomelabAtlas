@@ -3,7 +3,8 @@
     <File Path=".dockerignore" />
     <File Path="docker-compose.yml" />
     <File Path="Dockerfile" />
+    <File Path="LICENSE" />
     <File Path="README.md" />
   </Folder>
-  <Project Path="src/HomelabAtlas/HomelabAtlas.csproj" />
+  <Project Path="src/HomelabAtlas.csproj" />
 </Solution>

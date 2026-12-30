@@ -10,7 +10,7 @@
 </FilterBar>
 
 <DataGrid TItem="ClientEntry" Items="Filtered" Columns="Columns" Key="x => x.Id"
-          RowClass="ClientRowCss" CanEdit="IsEditable" OnEdit="EditItem" OnDelete="DeleteAsync">
+          RowClass="ClientRowCss" CanEdit="IsEditable" CanDelete="CanDelete" OnEdit="EditItem" OnDelete="DeleteAsync">
     <DetailTemplate Context="c">
         <RowDetails TEntity="ClientEntry" Item="c" />
     </DetailTemplate>
@@ -42,6 +42,7 @@
 
 @code {
     private List<DeviceEntry> devices = new();
+    private List<NetworkEntry> networks = new();
     private Dictionary<(int, string), string> deviceNames = new();
 
     protected override string EntityLabel => L["Entity.Client"];
@@ -49,12 +50,64 @@
     protected override async Task OnLoadedAsync(HomelabAtlasDbContext db)
     {
         devices = await db.Devices.AsNoTracking().ToListAsync();
+        networks = await db.Networks.AsNoTracking().ToListAsync();
         deviceNames = devices.ToDictionary(d => (d.SiteId, d.ExternalId), d => d.Name);
     }
 
     private string? Uplink(ClientEntry c) =>
         c.UplinkDeviceExternalId is null ? null
         : deviceNames.TryGetValue((c.SiteId, c.UplinkDeviceExternalId), out var n) ? n : c.UplinkDeviceExternalId;
+
+    private int? Vlan(ClientEntry c)
+    {
+        NetworkEntry? match = null;
+        var bestPrefix = -1;
+        var ambiguous = false;
+
+        foreach (var network in networks.Where(n => n.SiteId == c.SiteId))
+        {
+            if (!Contains(network.Subnet, c.IpAddress, out var prefix)) continue;
+            if (prefix > bestPrefix)
+            {
+                match = network;
+                bestPrefix = prefix;
+                ambiguous = false;
+            }
+            else if (prefix == bestPrefix)
+            {
+                ambiguous = true;
+            }
+        }
+
+        return ambiguous ? null : match?.VlanId;
+    }
+
+    private static bool Contains(string? subnet, string? address, out int prefix)
+    {
+        prefix = 0;
+        if (string.IsNullOrWhiteSpace(subnet) || string.IsNullOrWhiteSpace(address)) return false;
+
+        var parts = subnet.Split('/', StringSplitOptions.TrimEntries);
+        if (parts.Length != 2
+            || !System.Net.IPAddress.TryParse(parts[0], out var networkAddress)
+            || !System.Net.IPAddress.TryParse(address.Trim(), out var clientAddress)
+            || networkAddress.AddressFamily != clientAddress.AddressFamily
+            || !int.TryParse(parts[1], out prefix))
+            return false;
+
+        var networkBytes = networkAddress.GetAddressBytes();
+        var clientBytes = clientAddress.GetAddressBytes();
+        if (prefix < 0 || prefix > networkBytes.Length * 8) return false;
+
+        var fullBytes = prefix / 8;
+        for (var i = 0; i < fullBytes; i++)
+            if (networkBytes[i] != clientBytes[i]) return false;
+
+        var remainingBits = prefix % 8;
+        if (remainingBits == 0) return true;
+        var mask = (byte)(0xFF << (8 - remainingBits));
+        return (networkBytes[fullBytes] & mask) == (clientBytes[fullBytes] & mask);
+    }
 
     private string? OnlineText(ClientEntry c) =>
         c.Online is null ? null : c.Online.Value ? L["Clients.Online"] : L["Clients.Offline"];
@@ -70,6 +123,7 @@
                 Template = c => @<StatusBadge Status="@(c.Online is null ? null : c.Online.Value ? "ONLINE" : "OFFLINE")" Text="@OnlineText(c)" Fallback="–" /> },
         new() { Title = L["Col.Type"], Value = c => c.Type, SelectFilter = true },
         IpColumn(L["Col.Ip"], c => c.IpAddress),
+        new() { Title = L["Col.Vlan"], Value = c => Vlan(c)?.ToString(), SortKey = c => Vlan(c) },
         new() { Title = L["Col.Mac"], Value = c => c.MacAddress, CssClass = "mono" },
         new() { Title = L["Col.Uplink"], Value = Uplink, SelectFilter = true },
         new() { Title = L["Col.LinkSpeed"], Value = c => c.LinkSpeed },
@@ -78,7 +132,8 @@
     ];
 
     protected override bool Matches(ClientEntry c, string t) =>
-        Has(c.Name, t) || Has(c.IpAddress, t) || Has(c.MacAddress, t) || Has(c.Type, t) || Has(Uplink(c), t);
+        Has(c.Name, t) || Has(c.IpAddress, t) || Has(c.MacAddress, t) || Has(c.Type, t)
+        || Has(Uplink(c), t) || Has(Vlan(c)?.ToString(), t);
 
     protected override void CopyEditable(ClientEntry f, ClientEntry t)
     {
@@ -89,12 +144,15 @@
         t.UplinkDeviceExternalId = Fmt.Clean(f.UplinkDeviceExternalId);
         t.LinkSpeed = Fmt.Clean(f.LinkSpeed);
         t.Online = f.Online;
+        t.Deleted = false;
     }
 
     protected override void InitNew(ClientEntry c) => c.Type = "WIRED";
 
     protected override string? Validate(ClientEntry c) =>
         string.IsNullOrWhiteSpace(c.Name) ? L["Error.NameRequired"] : null;
+
+    private static bool CanDelete(ClientEntry c) => c.IsManual || c.Online == false;
 
     protected override string DisplayName(ClientEntry c) => c.Name;
 }
