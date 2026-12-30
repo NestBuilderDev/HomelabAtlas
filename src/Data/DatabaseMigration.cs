@@ -61,12 +61,15 @@ internal static class DatabaseMigration
             databseVersion = 1;
         }
 
-        // Migration von 2 zu 3: previously deleted clients are offline clients.
+        //Migration von 1 zu 2
         if (databseVersion == 1)
         {
-            logger?.LogInformation("Migration from database version {DatabaseVersion} to 2", databseVersion);
+            logger?.LogInformation("Migration from version {DatabaseDatabaseVersion} to 2", databseVersion);
+            await db.Database.ExecuteSqlRawAsync(
+                "ALTER TABLE \"Clients\" ADD COLUMN \"Deleted\" INTEGER NOT NULL DEFAULT 0");
             await db.Database.ExecuteSqlRawAsync(
                 "UPDATE \"Clients\" SET \"Online\" = 0, \"Deleted\" = 0 WHERE \"Deleted\" = 1");
+
             await db.Database.ExecuteSqlRawAsync(
                 "UPDATE DatabaseParameter SET Value = {0} WHERE Parameter = 'Version'", 2);
             databseVersion = 2;
