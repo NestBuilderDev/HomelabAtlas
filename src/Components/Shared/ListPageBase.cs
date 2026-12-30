@@ -199,16 +199,25 @@ public abstract class ListPageBase<T> : ComponentBase where T : SyncedEntity, ne
 
     protected async Task DeleteAsync(T item)
     {
-        if (!item.IsManual) return;
+        var canDelete = item.IsManual
+            || item is DeviceEntry device && string.Equals(device.State, "DELETED", StringComparison.OrdinalIgnoreCase)
+            || item is ClientEntry client && client.Online == false;
+        if (!canDelete) return;
         if (!await JS.InvokeAsync<bool>("confirm", L["Confirm.Delete", EntityLabel, DisplayName(item)]))
             return;
 
         await using var db = await DbFactory.CreateDbContextAsync();
         var entity = await db.Set<T>().FindAsync(item.Id);
-        if (entity is not null && entity.IsManual)
+        if (entity is not null)
         {
-            db.Set<T>().Remove(entity);
-            await db.SaveChangesAsync();
+            var entityCanDelete = entity.IsManual
+                || entity is DeviceEntry deleted && string.Equals(deleted.State, "DELETED", StringComparison.OrdinalIgnoreCase)
+                || entity is ClientEntry offlineClient && offlineClient.Online == false;
+            if (entityCanDelete)
+            {
+                db.Set<T>().Remove(entity);
+                await db.SaveChangesAsync();
+            }
         }
         await LoadAsync();
     }

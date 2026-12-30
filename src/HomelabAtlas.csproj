@@ -6,12 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>HomelabAtlas</RootNamespace>
     <AssemblyName>HomelabAtlas</AssemblyName>
-    <Version>1.1.1</Version>
+    <Version>1.2.0-beta.1</Version>
     <UserSecretsId>287dce21-1a6e-4226-8b11-521cc42a4ad6</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
 

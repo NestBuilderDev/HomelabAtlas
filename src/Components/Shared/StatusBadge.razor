@@ -9,12 +9,16 @@
     [Parameter] public string? Text { get; set; }
     [Parameter] public string? Fallback { get; set; }
 
-    private string Css => Status switch
+    private string Css
     {
-        "OK" or "ALLOW" or "ONLINE" or "FORWARD" or "Online" => "ok",
-        "Warning" => "warn",
-        "Error" or "BLOCK" or "REJECT" or "OFFLINE" => "err",
-        "Manual" => "manual",
-        _ => "neutral"
-    };
+        get
+        {
+            var code = Status?.Trim().ToUpperInvariant();
+            if (code is "OK" or "ALLOW" or "ONLINE" or "FORWARD") return "ok";
+            if (code is "WARNING") return "warn";
+            if (code is "ERROR" or "BLOCK" or "REJECT" or "OFFLINE" or "DELETED" or "GELÖSCHT") return "err";
+            if (code is "MANUAL") return "manual";
+            return "neutral";
+        }
+    }
 }
