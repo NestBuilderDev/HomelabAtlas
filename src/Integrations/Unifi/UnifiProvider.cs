@@ -22,7 +22,7 @@ public sealed class UnifiProvider(UnifiClientFactory clientFactory) : IGatewayPr
         var snap = new GatewaySnapshot();
         var w = snap.Warnings;
 
-        var info = await ProviderHelper.TryAsync("Info", w, () => api.GetInfoAsync(ct));
+        var info = await ProviderHelper.TryAsync("Info", w, ct, () => api.GetInfoAsync(ct));
         if (info.ValueKind == JsonValueKind.Object)
             snap.Version = info.Str("applicationVersion");
 
@@ -40,7 +40,7 @@ public sealed class UnifiProvider(UnifiClientFactory clientFactory) : IGatewayPr
             };
             var label = $"[{site.Name}]";
 
-            site.Networks = await ProviderHelper.TryAsync($"{label} Networks", w, async () =>
+            site.Networks = await ProviderHelper.TryAsync($"{label} Networks", w, ct, async () =>
             {
                 var list = await api.GetNetworksAsync(siteId, ct);
                 var detailed = new List<JsonElement>(list.Count);
@@ -49,21 +49,21 @@ public sealed class UnifiProvider(UnifiClientFactory clientFactory) : IGatewayPr
                     // The detail endpoint returns the IPv4/DHCP configuration
                     var nid = n.Str("id");
                     try { detailed.Add(nid is null ? n : await api.GetNetworkDetailAsync(siteId, nid, ct)); }
-                    catch (Exception ex) when (ex is not OperationCanceledException) { detailed.Add(n); }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { detailed.Add(n); }
                 }
                 return ToItems<NetworkEntry>(detailed, MapNetwork);
             });
 
-            site.Devices = await ProviderHelper.TryAsync($"{label} Devices", w, async () =>
+            site.Devices = await ProviderHelper.TryAsync($"{label} Devices", w, ct, async () =>
                 ToItems<DeviceEntry>(await api.GetDevicesAsync(siteId, ct), MapDevice));
 
-            site.Clients = await ProviderHelper.TryAsync($"{label} Clients", w, async () =>
+            site.Clients = await ProviderHelper.TryAsync($"{label} Clients", w, ct, async () =>
                 ToItems<ClientEntry>(await api.GetClientsAsync(siteId, ct), MapClient));
 
-            site.FirewallZones = await ProviderHelper.TryAsync($"{label} Firewall zones", w, async () =>
+            site.FirewallZones = await ProviderHelper.TryAsync($"{label} Firewall zones", w, ct, async () =>
                 ToItems<FirewallZoneEntry>(await api.GetFirewallZonesAsync(siteId, ct), MapZone));
 
-            site.FirewallPolicies = await ProviderHelper.TryAsync($"{label} Firewall policies", w, async () =>
+            site.FirewallPolicies = await ProviderHelper.TryAsync($"{label} Firewall policies", w, ct, async () =>
                 ToItems<FirewallPolicyEntry>(await api.GetFirewallPoliciesAsync(siteId, ct), MapPolicy));
 
             snap.Sites.Add(site);
