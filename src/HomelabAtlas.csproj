@@ -11,10 +11,13 @@
     <AssemblyTitle>HomelabAtlas</AssemblyTitle>
     <AssemblyProduct>HomelabAtlas</AssemblyProduct>
     <AssemblyCompany>HomelabAtlas</AssemblyCompany>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <GenerateEmbeddedValidatableTypeAttribute>false</GenerateEmbeddedValidatableTypeAttribute>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="**\obj\**\*.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
