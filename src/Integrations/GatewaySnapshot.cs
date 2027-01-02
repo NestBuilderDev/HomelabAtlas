@@ -46,13 +46,13 @@ public interface IGatewayProvider
 public static class ProviderHelper
 {
     /// <summary>Runs one part of the sync; on failure a warning is added and <c>default</c> is returned.</summary>
-    public static async Task<T?> TryAsync<T>(string what, List<string> warnings, Func<Task<T>> action)
+    public static async Task<T?> TryAsync<T>(string what, List<string> warnings, CancellationToken ct, Func<Task<T>> action)
     {
         try
         {
             return await action();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             warnings.Add($"{what}: {ex.Message}");
             return default;

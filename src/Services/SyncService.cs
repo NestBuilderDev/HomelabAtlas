@@ -93,7 +93,7 @@ public sealed class SyncService(
                 gateway.LastSyncStatus = warnings.Count == 0 ? SyncStatus.Ok : SyncStatus.Warning;
                 gateway.LastSyncError = warnings.Count == 0 ? null : string.Join(Environment.NewLine, warnings);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 log.LogError(ex, "Sync failed: {Gateway}", gateway.Name);
                 gateway.LastSyncStatus = SyncStatus.Error;
