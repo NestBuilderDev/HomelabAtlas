@@ -56,11 +56,11 @@ public sealed class FritzBoxProvider(SecretProtector protector) : IGatewayProvid
         var info = await tr.CallAsync(DeviceInfo, "GetInfo", ct);
         snap.Version = Val(info, "NewSoftwareVersion") is { } sw ? $"FRITZ!OS {sw}" : null;
 
-        var lan = await ProviderHelper.TryAsync("LAN", w, () => tr.CallAsync(LanHostConfig, "GetInfo", ct));
-        var wan = await ProviderHelper.TryAsync("WAN", w, () => GetWanAsync(tr, ct));
-        var hosts = await ProviderHelper.TryAsync("Hosts", w, () => GetHostListAsync(tr, ct));
-        var mesh = await ProviderHelper.TryAsync("Mesh", w, () => GetMeshNodesAsync(tr, ct));
-        var forwards = await ProviderHelper.TryAsync("Port forwardings", w, () => GetPortForwardingsAsync(tr, ct));
+        var lan = await ProviderHelper.TryAsync("LAN", w, ct, () => tr.CallAsync(LanHostConfig, "GetInfo", ct));
+        var wan = await ProviderHelper.TryAsync("WAN", w, ct, () => GetWanAsync(tr, ct));
+        var hosts = await ProviderHelper.TryAsync("Hosts", w, ct, () => GetHostListAsync(tr, ct));
+        var mesh = await ProviderHelper.TryAsync("Mesh", w, ct, () => GetMeshNodesAsync(tr, ct));
+        var forwards = await ProviderHelper.TryAsync("Port forwardings", w, ct, () => GetPortForwardingsAsync(tr, ct));
 
         var lanIp = Val(lan, "NewIPRouters")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         var hostsByMac = (hosts ?? new List<Dictionary<string, string>>())
